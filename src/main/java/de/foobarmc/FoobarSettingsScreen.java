@@ -374,8 +374,8 @@ public final class FoobarSettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		super.extractRenderState(g);
 
 		int centerX = this.width / 2;
 		g.centeredText(this.font, this.title, centerX, 8, 0xFFF5B23A);
@@ -410,6 +410,8 @@ public final class FoobarSettingsScreen extends Screen {
 		// Live draggable HUD preview
 		if (activeTab == Tab.HUD && draft.hudEnabled) {
 			lastPreviewBounds = FoobarHudRenderer.renderPreview(g, this.font, draft, this.width, this.height);
+			double mouseX = this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+			double mouseY = this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
 			if (draggingPreview || lastPreviewBounds.contains(mouseX, mouseY)) {
 				FoobarHudRenderer.drawBorder(g,
 						Math.round(lastPreviewBounds.x()) - 1,

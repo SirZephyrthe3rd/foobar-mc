@@ -152,7 +152,7 @@ public final class FoobarHudMoveScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
 		// Subtle translucent overlay so the live game world remains visible behind the widget
 		g.fill(0, 0, this.width, this.height, 0x44000000);
 
@@ -177,6 +177,8 @@ public final class FoobarHudMoveScreen extends Screen {
 		int by = Math.round(b.y()) - 1;
 		int bw = Math.round(b.scaledW()) + 2;
 		int bh = Math.round(b.scaledH()) + 2;
+		double mouseX = this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow());
+		double mouseY = this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow());
 		boolean hovered = b.contains(mouseX, mouseY);
 		int frameColor = dragging ? 0xFFF5B23A : (hovered ? 0xCCFFFFFF : 0x77F5B23A);
 		FoobarHudRenderer.drawBorder(g, bx, by, bw, bh, frameColor);
@@ -194,6 +196,6 @@ public final class FoobarHudMoveScreen extends Screen {
 		g.centeredText(this.font, Component.literal(coords), cx, 6, 0xFFF5B23A);
 		g.centeredText(this.font, Component.literal(hint), cx, 18, 0xFFDDDDDD);
 
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		super.extractRenderState(g);
 	}
 }

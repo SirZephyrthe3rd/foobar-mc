@@ -3,12 +3,12 @@ package de.foobarmc;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -68,7 +68,7 @@ public final class FoobarHudRenderer {
 	}
 
 	private static BeefwebEventStream eventStream;
-	private static DynamicTexture coverTexture;
+	private static TextureResources coverTexture;
 	private static boolean hasCoverTexture = false;
 
 	private FoobarHudRenderer() {
@@ -143,17 +143,17 @@ public final class FoobarHudRenderer {
 		Minecraft.getInstance().execute(() -> {
 			try {
 				Minecraft mc = Minecraft.getInstance();
-				if (coverTexture == null) {
-					coverTexture = new DynamicTexture(() -> "foobar-mc cover", prepared);
-					mc.getTextureManager().register(COVER_TEXTURE_ID, coverTexture);
-				} else {
-					NativeImage prev = coverTexture.getPixels();
-					coverTexture.setPixels(prepared);
-					if (prev != null && prev != prepared) {
-						prev.close();
-					}
-					coverTexture.upload();
+				if (coverTexture != null) {
+					TextureResources old = coverTexture;
+					coverTexture = null;
+					hasCoverTexture = false;
+					mc.getTextureManager().release(COVER_TEXTURE_ID);
+					old.close();
 				}
+				TextureResources resources = TextureResources.from2dImage(() -> "foobar-mc cover", prepared);
+				prepared.close();
+				coverTexture = resources;
+				mc.getTextureManager().registerProvider(COVER_TEXTURE_ID, new ExternalTextureProvider(resources));
 				hasCoverTexture = true;
 			} catch (Exception e) {
 				prepared.close();
@@ -164,6 +164,15 @@ public final class FoobarHudRenderer {
 
 	private static void clearCoverTexture() {
 		hasCoverTexture = false;
+		if (coverTexture != null) {
+			TextureResources old = coverTexture;
+			coverTexture = null;
+			try {
+				Minecraft.getInstance().getTextureManager().release(COVER_TEXTURE_ID);
+			} catch (Exception ignored) {
+			}
+			old.close();
+		}
 	}
 
 	private static NativeImage decodeAndResize(byte[] bytes) {
@@ -196,7 +205,7 @@ public final class FoobarHudRenderer {
 		}
 	}
 
-	private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	private static void renderHud(GuiGraphicsExtractor graphics) {
 		Minecraft mc = Minecraft.getInstance();
 		FoobarConfig cfg = FoobarMcClient.getConfig();
 		if (cfg == null || !cfg.hudEnabled || "cli".equals(cfg.mode)) {
@@ -457,7 +466,7 @@ public final class FoobarHudRenderer {
 
 	private static void drawCover(GuiGraphicsExtractor g, Font font, int x, int y, int size, Theme t) {
 		if (hasCoverTexture) {
-			g.blit(RenderPipelines.GUI_TEXTURED, COVER_TEXTURE_ID, x, y, 0f, 0f, size, size, COVER_PX, COVER_PX, COVER_PX, COVER_PX);
+			g.blit(GuiPipeline.TEXTURED, COVER_TEXTURE_ID, x, y, 0f, 0f, size, size, COVER_PX, COVER_PX, COVER_PX, COVER_PX);
 			drawBorder(g, x - 1, y - 1, size + 2, size + 2, withAlpha(t.accent(), 0x55));
 		} else {
 			g.fill(x, y, x + size, y + size, t.coverPlaceholderBg());
