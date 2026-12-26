@@ -1,10 +1,19 @@
 package de.foobarmc;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +22,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-public final class FoobarMcClient implements ClientModInitializer {
+@Mod(value = FoobarMcClient.MOD_ID, dist = Dist.CLIENT)
+public final class FoobarMcClient {
 	public static final String MOD_ID = "foobarmc";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
@@ -37,8 +47,7 @@ public final class FoobarMcClient implements ClientModInitializer {
 		return exec;
 	}
 
-	@Override
-	public void onInitializeClient() {
+	public FoobarMcClient(IEventBus modEventBus, ModContainer container) {
 		config = FoobarConfig.load();
 		BeefwebClient beefweb = new BeefwebClient();
 		eventStream = new BeefwebEventStream(beefweb,
@@ -46,13 +55,21 @@ public final class FoobarMcClient implements ClientModInitializer {
 				FoobarMcClient::runSilent);
 		controller = new FoobarController(config, eventStream);
 
-		FoobarCommands.register(controller);
-		FoobarKeybinds.register(controller);
-		FoobarHudRenderer.register(eventStream);
+		FoobarHudRenderer.setEventStream(eventStream);
+		FoobarKeybinds.setController(controller);
+
+		modEventBus.addListener((RegisterKeyMappingsEvent event) -> FoobarKeybinds.registerMappings(event));
+		modEventBus.addListener((RegisterGuiLayersEvent event) -> FoobarHudRenderer.registerLayer(event));
+
+		NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) -> FoobarCommands.register(event.getDispatcher(), controller));
+		NeoForge.EVENT_BUS.addListener(FoobarKeybinds::onClientTick);
+		NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> eventStream.stop());
+
+		// Built-in NeoForge Mods list Config button (no Mod Menu required)
+		container.registerExtensionPoint(IConfigScreenFactory.class,
+				(mc, parent) -> new FoobarSettingsScreen(parent));
 
 		eventStream.applyConfig(config);
-		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> eventStream.stop());
-
 		LOGGER.info("foobar-mc initialized (mode: {}, HUD: {}/{}/{}, path: {})",
 				config.mode, config.hudEnabled ? "on" : "off", config.hudMode, config.hudDesign, config.resolveExecutable());
 	}
@@ -99,17 +116,17 @@ public final class FoobarMcClient implements ClientModInitializer {
 
 	public static void openSettingsScreen() {
 		Minecraft mc = Minecraft.getInstance();
-		mc.gui.setScreen(new FoobarSettingsScreen(mc.gui.screen()));
+		mc.setScreen(new FoobarSettingsScreen(mc.screen));
 	}
 
 	public static void openSettingsScreenDeferred() {
 		Minecraft mc = Minecraft.getInstance();
-		mc.execute(() -> mc.gui.setScreen(new FoobarSettingsScreen(mc.gui.screen())));
+		mc.execute(() -> mc.setScreen(new FoobarSettingsScreen(mc.screen)));
 	}
 
 	public static void openHudMoveScreenDeferred() {
 		Minecraft mc = Minecraft.getInstance();
-		mc.execute(() -> mc.gui.setScreen(new FoobarHudMoveScreen(mc.gui.screen(), config, true)));
+		mc.execute(() -> mc.setScreen(new FoobarHudMoveScreen(mc.screen, config, true)));
 	}
 
 	public static void runSilent(Runnable task) {
@@ -152,12 +169,12 @@ public final class FoobarMcClient implements ClientModInitializer {
 							.withStyle(result.ok() ? ChatFormatting.GREEN : ChatFormatting.RED));
 
 			if (result.forceChat() || "chat".equals(mode)) {
-				mc.player.sendSystemMessage(msg);
+				mc.player.displayClientMessage(msg, false);
 			} else if ("both".equals(mode)) {
-				mc.player.sendOverlayMessage(msg);
-				mc.player.sendSystemMessage(msg);
+				mc.player.displayClientMessage(msg, true);
+				mc.player.displayClientMessage(msg, false);
 			} else {
-				mc.player.sendOverlayMessage(msg);
+				mc.player.displayClientMessage(msg, true);
 			}
 		});
 	}

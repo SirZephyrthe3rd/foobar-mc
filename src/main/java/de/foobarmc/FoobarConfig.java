@@ -2,7 +2,7 @@ package de.foobarmc;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -68,7 +68,7 @@ public final class FoobarConfig {
 	public boolean hudHideInScreens = false;
 
 	public static Path getConfigPath() {
-		return FabricLoader.getInstance().getConfigDir().resolve("foobar-mc.json");
+		return FMLPaths.CONFIGDIR.get().resolve("foobar-mc.json");
 	}
 
 	public static FoobarConfig load() {

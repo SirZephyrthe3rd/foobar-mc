@@ -1,15 +1,13 @@
 package de.foobarmc;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -18,13 +16,12 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 
 /**
- * Lightweight HUD widget renderer supporting 4 modes, 5 visual designs,
- * preset anchors AND free drag-and-drop normalized positioning.
- * Uses Minecraft 26.2 GuiGraphicsExtractor (OpenGL & Vulkan compatible).
+ * Lightweight HUD widget renderer for Minecraft 1.21.1 (NeoForge).
+ * Supports 4 modes, 5 designs, preset anchors, and free drag-and-drop positioning.
  */
 public final class FoobarHudRenderer {
-	private static final Identifier HUD_ID = Identifier.fromNamespaceAndPath(FoobarMcClient.MOD_ID, "now_playing");
-	private static final Identifier COVER_TEXTURE_ID = Identifier.fromNamespaceAndPath(FoobarMcClient.MOD_ID, "cover_art");
+	private static final ResourceLocation HUD_ID = ResourceLocation.fromNamespaceAndPath(FoobarMcClient.MOD_ID, "now_playing");
+	private static final ResourceLocation COVER_TEXTURE_ID = ResourceLocation.fromNamespaceAndPath(FoobarMcClient.MOD_ID, "cover_art");
 	private static final int COVER_PX = 64;
 
 	private static final BeefwebClient.PlayerStatus PREVIEW_SAMPLE = new BeefwebClient.PlayerStatus(
@@ -74,11 +71,12 @@ public final class FoobarHudRenderer {
 	private FoobarHudRenderer() {
 	}
 
-	public static void register(BeefwebEventStream stream) {
+	public static void setEventStream(BeefwebEventStream stream) {
 		eventStream = stream;
-		// Attach after PLAYER_LIST instead of addLast (which maps to deferred SUBTITLES in MC 26.2)
-		// so the widget renders reliably in the main HUD pass while screens and toasts draw above it.
-		HudElementRegistry.attachElementAfter(VanillaHudElements.PLAYER_LIST, HUD_ID, FoobarHudRenderer::renderHud);
+	}
+
+	public static void registerLayer(RegisterGuiLayersEvent event) {
+		event.registerAboveAll(HUD_ID, FoobarHudRenderer::renderHud);
 	}
 
 	public static BeefwebClient.PlayerStatus getPreviewOrLiveStatus() {
@@ -114,14 +112,14 @@ public final class FoobarHudRenderer {
 		}
 		try {
 			Minecraft mc = Minecraft.getInstance();
-			if (mc != null && mc.gui != null && mc.gui.hud != null) {
-				if (mc.gui.hud.isHidden()) {
+			if (mc != null && mc.options != null) {
+				if (mc.options.hideGui) {
 					return FoobarText.tr("foobarmc.msg.hud_reason.hidden_f1");
 				}
-				if (cfg.hudHideInF3 && mc.debugEntries != null && mc.debugEntries.isOverlayVisible()) {
+				if (cfg.hudHideInF3 && mc.getDebugOverlay().showDebugScreen()) {
 					return FoobarText.tr("foobarmc.msg.hud_reason.hidden_f3");
 				}
-				if (cfg.hudHideInScreens && mc.gui.screen() != null) {
+				if (cfg.hudHideInScreens && mc.screen != null) {
 					return FoobarText.tr("foobarmc.msg.hud_reason.hidden_screen");
 				}
 			}
@@ -144,7 +142,7 @@ public final class FoobarHudRenderer {
 			try {
 				Minecraft mc = Minecraft.getInstance();
 				if (coverTexture == null) {
-					coverTexture = new DynamicTexture(() -> "foobar-mc cover", prepared);
+					coverTexture = new DynamicTexture(prepared);
 					mc.getTextureManager().register(COVER_TEXTURE_ID, coverTexture);
 				} else {
 					NativeImage prev = coverTexture.getPixels();
@@ -186,7 +184,14 @@ public final class FoobarHudRenderer {
 			NativeImage img = new NativeImage(COVER_PX, COVER_PX, false);
 			for (int y = 0; y < COVER_PX; y++) {
 				for (int x = 0; x < COVER_PX; x++) {
-					img.setPixel(x, y, scaled.getRGB(x, y));
+					int argb = scaled.getRGB(x, y);
+					int a = (argb >>> 24) & 0xFF;
+					int r = (argb >>> 16) & 0xFF;
+					int gr = (argb >>> 8) & 0xFF;
+					int b = argb & 0xFF;
+					// NativeImage.setPixelRGBA uses ABGR byte order in 1.21.1
+					int abgr = (a << 24) | (b << 16) | (gr << 8) | r;
+					img.setPixelRGBA(x, y, abgr);
 				}
 			}
 			return img;
@@ -196,24 +201,22 @@ public final class FoobarHudRenderer {
 		}
 	}
 
-	private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	private static void renderHud(GuiGraphics graphics, DeltaTracker deltaTracker) {
 		Minecraft mc = Minecraft.getInstance();
 		FoobarConfig cfg = FoobarMcClient.getConfig();
 		if (cfg == null || !cfg.hudEnabled || "cli".equals(cfg.mode)) {
 			return;
 		}
-		if (mc.gui.hud.isHidden()) {
+		if (mc.options.hideGui) {
 			return;
 		}
-		if (mc.gui.screen() instanceof FoobarSettingsScreen || mc.gui.screen() instanceof FoobarHudMoveScreen) {
+		if (mc.screen instanceof FoobarSettingsScreen || mc.screen instanceof FoobarHudMoveScreen) {
 			return;
 		}
-		if (cfg.hudHideInScreens && mc.gui.screen() != null) {
+		if (cfg.hudHideInScreens && mc.screen != null) {
 			return;
 		}
-		// Use debugEntries.isOverlayVisible() instead of showDebugScreen():
-		// in MC 26.2 showDebugScreen() is also true when any debug entry (e.g. FPS) is "Always On".
-		if (cfg.hudHideInF3 && mc.debugEntries.isOverlayVisible()) {
+		if (cfg.hudHideInF3 && mc.getDebugOverlay().showDebugScreen()) {
 			return;
 		}
 		if (eventStream == null) {
@@ -233,12 +236,11 @@ public final class FoobarHudRenderer {
 			return;
 		}
 
-		graphics.nextStratum();
 		renderWidget(graphics, mc.font, cfg, status,
 				mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
 	}
 
-	public static WidgetBounds renderPreview(GuiGraphicsExtractor graphics, Font font, FoobarConfig cfg,
+	public static WidgetBounds renderPreview(GuiGraphics graphics, Font font, FoobarConfig cfg,
 											 int screenWidth, int screenHeight) {
 		return renderWidget(graphics, font, cfg, getPreviewOrLiveStatus(), screenWidth, screenHeight);
 	}
@@ -264,7 +266,7 @@ public final class FoobarHudRenderer {
 				width = Math.max(170, cfg.hudMaxWidth);
 				height = 56;
 			}
-			default -> { // "card"
+			default -> {
 				width = Math.max(150, cfg.hudMaxWidth);
 				height = 42;
 			}
@@ -287,9 +289,6 @@ public final class FoobarHudRenderer {
 		return new WidgetBounds(x, y, scaledW, scaledH, width, height, scale);
 	}
 
-	/**
-	 * Applies pixel coordinates to config as normalized 0..1 custom position.
-	 */
 	public static void applyDraggedPosition(FoobarConfig cfg, WidgetBounds bounds,
 											double px, double py, int screenWidth, int screenHeight) {
 		double maxX = Math.max(1.0, screenWidth - bounds.scaledW());
@@ -299,14 +298,14 @@ public final class FoobarHudRenderer {
 		cfg.hudCustomY = Math.clamp(py / maxY, 0.0, 1.0);
 	}
 
-	private static WidgetBounds renderWidget(GuiGraphicsExtractor graphics, Font font, FoobarConfig cfg,
+	private static WidgetBounds renderWidget(GuiGraphics graphics, Font font, FoobarConfig cfg,
 											 BeefwebClient.PlayerStatus status, int screenWidth, int screenHeight) {
 		Theme theme = resolveTheme(cfg.hudDesign, cfg.hudOpacity);
 		WidgetBounds b = computeWidgetBounds(font, cfg, status, screenWidth, screenHeight);
 
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(b.x(), b.y());
-		graphics.pose().scale(b.scale(), b.scale());
+		graphics.pose().pushPose();
+		graphics.pose().translate(b.x(), b.y(), 0f);
+		graphics.pose().scale(b.scale(), b.scale(), 1f);
 
 		if (theme.drawBox()) {
 			drawBox(graphics, b.rawW(), b.rawH(), theme);
@@ -319,22 +318,22 @@ public final class FoobarHudRenderer {
 			default -> drawCard(graphics, font, cfg, status, theme, b.rawW(), b.rawH());
 		}
 
-		graphics.pose().popMatrix();
+		graphics.pose().popPose();
 		return b;
 	}
 
-	private static void drawMinimal(GuiGraphicsExtractor g, Font font, FoobarConfig cfg,
+	private static void drawMinimal(GuiGraphics g, Font font, FoobarConfig cfg,
 									BeefwebClient.PlayerStatus s, Theme t, int w, int h) {
 		g.fill(0, 2, 2, h - 2, t.accent());
-		g.text(font, s.stateSymbol(), 6, 5, t.accent(), true);
+		g.drawString(font, s.stateSymbol(), 6, 5, t.accent(), true);
 		int symW = font.width(s.stateSymbol()) + 4;
-		g.text(font, ellipsize(font, s.displayTitle(), w - 12 - symW), 6 + symW, 5, t.textPrimary(), true);
+		g.drawString(font, ellipsize(font, s.displayTitle(), w - 12 - symW), 6 + symW, 5, t.textPrimary(), true);
 		if (cfg.hudShowProgress && s.duration() > 0) {
 			drawProgressBar(g, 2, h - 2, w - 4, 1, s.position() / s.duration(), t);
 		}
 	}
 
-	private static void drawCompact(GuiGraphicsExtractor g, Font font, FoobarConfig cfg,
+	private static void drawCompact(GuiGraphics g, Font font, FoobarConfig cfg,
 									BeefwebClient.PlayerStatus s, Theme t, int w, int h) {
 		int pad = 5;
 		int left = pad;
@@ -355,14 +354,14 @@ public final class FoobarHudRenderer {
 		int rightW = rightInfo.isEmpty() ? 0 : font.width(rightInfo) + 6;
 		int textY = (h - 8) / 2;
 
-		g.text(font, s.stateSymbol(), left, textY, t.accent(), true);
+		g.drawString(font, s.stateSymbol(), left, textY, t.accent(), true);
 		int symW = font.width(s.stateSymbol()) + 4;
 		int avail = Math.max(20, w - left - symW - rightW - pad);
 		String track = s.formattedTrack().isEmpty() ? s.displayTitle() : s.formattedTrack();
-		g.text(font, ellipsize(font, track, avail), left + symW, textY, t.textPrimary(), true);
+		g.drawString(font, ellipsize(font, track, avail), left + symW, textY, t.textPrimary(), true);
 
 		if (!rightInfo.isEmpty()) {
-			g.text(font, rightInfo, w - pad - font.width(rightInfo), textY, t.textSecondary(), true);
+			g.drawString(font, rightInfo, w - pad - font.width(rightInfo), textY, t.textSecondary(), true);
 		}
 
 		if (cfg.hudShowProgress && s.duration() > 0) {
@@ -370,7 +369,7 @@ public final class FoobarHudRenderer {
 		}
 	}
 
-	private static void drawCard(GuiGraphicsExtractor g, Font font, FoobarConfig cfg,
+	private static void drawCard(GuiGraphics g, Font font, FoobarConfig cfg,
 								 BeefwebClient.PlayerStatus s, Theme t, int w, int h) {
 		int pad = 6;
 		int left = pad;
@@ -385,10 +384,10 @@ public final class FoobarHudRenderer {
 				? (s.muted() ? FoobarText.tr("foobarmc.hud.mute") : s.volumePercent() + "%")
 				: s.stateSymbol();
 		int badgeW = font.width(badge);
-		g.text(font, badge, rightEdge - badgeW, 7, t.accent(), true);
+		g.drawString(font, badge, rightEdge - badgeW, 7, t.accent(), true);
 
 		int titleMax = Math.max(24, rightEdge - left - badgeW - 6);
-		g.text(font, ellipsize(font, s.displayTitle(), titleMax), left, 7, t.textPrimary(), true);
+		g.drawString(font, ellipsize(font, s.displayTitle(), titleMax), left, 7, t.textPrimary(), true);
 
 		String artist = s.artist() == null ? "" : s.artist().trim();
 		if (artist.isEmpty()) {
@@ -398,9 +397,9 @@ public final class FoobarHudRenderer {
 		String timeText = cfg.hudShowTime ? s.formattedTime() : "";
 		if (!timeText.isEmpty()) {
 			subRightW = font.width(timeText) + 5;
-			g.text(font, timeText, rightEdge - font.width(timeText), 18, t.textMuted(), true);
+			g.drawString(font, timeText, rightEdge - font.width(timeText), 18, t.textMuted(), true);
 		}
-		g.text(font, ellipsize(font, artist, Math.max(20, rightEdge - left - subRightW)), left, 18, t.textSecondary(), true);
+		g.drawString(font, ellipsize(font, artist, Math.max(20, rightEdge - left - subRightW)), left, 18, t.textSecondary(), true);
 
 		if (cfg.hudShowProgress) {
 			double ratio = s.duration() > 0 ? s.position() / s.duration() : 0.0;
@@ -408,7 +407,7 @@ public final class FoobarHudRenderer {
 		}
 	}
 
-	private static void drawFull(GuiGraphicsExtractor g, Font font, FoobarConfig cfg,
+	private static void drawFull(GuiGraphics g, Font font, FoobarConfig cfg,
 								 BeefwebClient.PlayerStatus s, Theme t, int w, int h) {
 		int pad = 6;
 		int left = pad;
@@ -421,11 +420,11 @@ public final class FoobarHudRenderer {
 
 		String stateTxt = s.stateSymbol();
 		int stateW = font.width(stateTxt);
-		g.text(font, stateTxt, rightEdge - stateW, 7, t.accent(), true);
-		g.text(font, ellipsize(font, s.displayTitle(), Math.max(24, rightEdge - left - stateW - 5)), left, 7, t.textPrimary(), true);
+		g.drawString(font, stateTxt, rightEdge - stateW, 7, t.accent(), true);
+		g.drawString(font, ellipsize(font, s.displayTitle(), Math.max(24, rightEdge - left - stateW - 5)), left, 7, t.textPrimary(), true);
 
 		String artist = (s.artist() == null || s.artist().isBlank()) ? s.stateLabel() : s.artist().trim();
-		g.text(font, ellipsize(font, artist, Math.max(24, rightEdge - left)), left, 18, t.textSecondary(), true);
+		g.drawString(font, ellipsize(font, artist, Math.max(24, rightEdge - left)), left, 18, t.textSecondary(), true);
 
 		String metaLeft = (s.album() == null ? "" : s.album().trim());
 		if (metaLeft.isEmpty() && s.playbackMode() != null && !s.playbackMode().isBlank()) {
@@ -433,8 +432,8 @@ public final class FoobarHudRenderer {
 		}
 		String volTxt = s.muted() ? FoobarText.tr("foobarmc.hud.mute") : s.volumePercent() + "%";
 		int volW = font.width(volTxt) + 4;
-		g.text(font, volTxt, rightEdge - font.width(volTxt), 29, t.textMuted(), true);
-		g.text(font, ellipsize(font, metaLeft, Math.max(20, rightEdge - left - volW)), left, 29, t.textMuted(), true);
+		g.drawString(font, volTxt, rightEdge - font.width(volTxt), 29, t.textMuted(), true);
+		g.drawString(font, ellipsize(font, metaLeft, Math.max(20, rightEdge - left - volW)), left, 29, t.textMuted(), true);
 
 		if (cfg.hudShowProgress) {
 			int barY = 43;
@@ -444,8 +443,8 @@ public final class FoobarHudRenderer {
 				String tot = BeefwebClient.formatSeconds(s.duration());
 				int curW = font.width(cur);
 				int totW = font.width(tot);
-				g.text(font, cur, left, 40, t.textMuted(), true);
-				g.text(font, tot, rightEdge - totW, 40, t.textMuted(), true);
+				g.drawString(font, cur, left, 40, t.textMuted(), true);
+				g.drawString(font, tot, rightEdge - totW, 40, t.textMuted(), true);
 				drawProgressBar(g, left + curW + 4, barY, Math.max(20, rightEdge - left - curW - totW - 8),
 						barH, s.position() / s.duration(), t);
 			} else {
@@ -455,9 +454,9 @@ public final class FoobarHudRenderer {
 		}
 	}
 
-	private static void drawCover(GuiGraphicsExtractor g, Font font, int x, int y, int size, Theme t) {
+	private static void drawCover(GuiGraphics g, Font font, int x, int y, int size, Theme t) {
 		if (hasCoverTexture) {
-			g.blit(RenderPipelines.GUI_TEXTURED, COVER_TEXTURE_ID, x, y, 0f, 0f, size, size, COVER_PX, COVER_PX, COVER_PX, COVER_PX);
+			g.blit(COVER_TEXTURE_ID, x, y, 0f, 0f, size, size, size, size);
 			drawBorder(g, x - 1, y - 1, size + 2, size + 2, withAlpha(t.accent(), 0x55));
 		} else {
 			g.fill(x, y, x + size, y + size, t.coverPlaceholderBg());
@@ -465,11 +464,11 @@ public final class FoobarHudRenderer {
 			String note = "♪";
 			int nx = x + (size - font.width(note)) / 2;
 			int ny = y + (size - 8) / 2;
-			g.text(font, note, nx, ny, t.coverPlaceholderFg(), true);
+			g.drawString(font, note, nx, ny, t.coverPlaceholderFg(), true);
 		}
 	}
 
-	private static void drawBox(GuiGraphicsExtractor g, int w, int h, Theme t) {
+	private static void drawBox(GuiGraphics g, int w, int h, Theme t) {
 		g.fillGradient(0, 0, w, h, t.bgTop(), t.bgBottom());
 		g.fill(0, 0, w, 1, t.borderTop());
 		g.fill(0, h - 1, w, h, t.borderBottom());
@@ -477,14 +476,14 @@ public final class FoobarHudRenderer {
 		g.fillGradient(w - 1, 1, w, h - 1, t.borderTop(), t.borderBottom());
 	}
 
-	public static void drawBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+	public static void drawBorder(GuiGraphics g, int x, int y, int w, int h, int color) {
 		g.fill(x, y, x + w, y + 1, color);
 		g.fill(x, y + h - 1, x + w, y + h, color);
 		g.fill(x, y + 1, x + 1, y + h - 1, color);
 		g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
 	}
 
-	private static void drawProgressBar(GuiGraphicsExtractor g, int x, int y, int w, int h, double ratio, Theme t) {
+	private static void drawProgressBar(GuiGraphics g, int x, int y, int w, int h, double ratio, Theme t) {
 		double r = Double.isNaN(ratio) ? 0.0 : Math.clamp(ratio, 0.0, 1.0);
 		g.fill(x, y, x + w, y + h, t.barTrack());
 		int fillW = (int) Math.round(w * r);

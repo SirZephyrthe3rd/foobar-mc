@@ -1,17 +1,11 @@
 package de.foobarmc;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * Full-screen drag-and-drop overlay to place the HUD widget anywhere with pixel precision.
- * Supports mouse dragging, magnetic center snap lines, arrow-key nudging, and Shift for ±10 px.
- */
 public final class FoobarHudMoveScreen extends Screen {
 	private static final int SNAP_THRESHOLD_PX = 5;
 
@@ -62,37 +56,36 @@ public final class FoobarHudMoveScreen extends Screen {
 			targetConfig.save();
 			FoobarMcClient.onConfigUpdated();
 		}
-		this.minecraft.gui.setScreen(this.parent);
+		this.minecraft.setScreen(this.parent);
 	}
 
 	@Override
 	public void onClose() {
 		targetConfig.copyFrom(backup);
-		this.minecraft.gui.setScreen(this.parent);
+		this.minecraft.setScreen(this.parent);
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (button == 0) {
 			FoobarHudRenderer.WidgetBounds b = currentBounds();
-			if (b.contains(event.x(), event.y())) {
+			if (b.contains(mouseX, mouseY)) {
 				dragging = true;
-				grabOffsetX = event.x() - b.x();
-				grabOffsetY = event.y() - b.y();
+				grabOffsetX = mouseX - b.x();
+				grabOffsetY = mouseY - b.y();
 				return true;
 			}
 		}
-		return super.mouseClicked(event, doubleClick);
+		return super.mouseClicked(mouseX, mouseY, button);
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-		if (dragging && event.button() == 0) {
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+		if (dragging && button == 0) {
 			FoobarHudRenderer.WidgetBounds b = currentBounds();
-			double targetX = event.x() - grabOffsetX;
-			double targetY = event.y() - grabOffsetY;
+			double targetX = mouseX - grabOffsetX;
+			double targetY = mouseY - grabOffsetY;
 
-			// Magnetic center snap
 			double widgetCenterX = targetX + b.scaledW() / 2.0;
 			double widgetCenterY = targetY + b.scaledH() / 2.0;
 			double screenCenterX = this.width / 2.0;
@@ -109,41 +102,40 @@ public final class FoobarHudMoveScreen extends Screen {
 			FoobarHudRenderer.applyDraggedPosition(targetConfig, b, targetX, targetY, this.width, this.height);
 			return true;
 		}
-		return super.mouseDragged(event, dragX, dragY);
+		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
-		if (dragging && event.button() == 0) {
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (dragging && button == 0) {
 			dragging = false;
 			snappedCenterX = false;
 			snappedCenterY = false;
 			return true;
 		}
-		return super.mouseReleased(event);
+		return super.mouseReleased(mouseX, mouseY, button);
 	}
 
 	@Override
-	public boolean keyPressed(KeyEvent event) {
-		int step = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? 10 : 1;
-		int key = event.key();
-		if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT
-				|| key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		int step = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? 10 : 1;
+		if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT
+				|| keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) {
 			FoobarHudRenderer.WidgetBounds b = currentBounds();
-			double dx = key == GLFW.GLFW_KEY_LEFT ? -step : (key == GLFW.GLFW_KEY_RIGHT ? step : 0);
-			double dy = key == GLFW.GLFW_KEY_UP ? -step : (key == GLFW.GLFW_KEY_DOWN ? step : 0);
+			double dx = keyCode == GLFW.GLFW_KEY_LEFT ? -step : (keyCode == GLFW.GLFW_KEY_RIGHT ? step : 0);
+			double dy = keyCode == GLFW.GLFW_KEY_UP ? -step : (keyCode == GLFW.GLFW_KEY_DOWN ? step : 0);
 			FoobarHudRenderer.applyDraggedPosition(targetConfig, b, b.x() + dx, b.y() + dy, this.width, this.height);
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_R) {
+		if (keyCode == GLFW.GLFW_KEY_R) {
 			resetPosition();
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+		if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
 			finishAndSave();
 			return true;
 		}
-		return super.keyPressed(event);
+		return super.keyPressed(keyCode, scanCode, modifiers);
 	}
 
 	private FoobarHudRenderer.WidgetBounds currentBounds() {
@@ -152,11 +144,9 @@ public final class FoobarHudMoveScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		// Subtle translucent overlay so the live game world remains visible behind the widget
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		g.fill(0, 0, this.width, this.height, 0x44000000);
 
-		// Subtle alignment grid
 		int grid = 32;
 		for (int gx = grid; gx < this.width; gx += grid) {
 			g.fill(gx, 0, gx + 1, this.height, 0x16FFFFFF);
@@ -165,13 +155,11 @@ public final class FoobarHudMoveScreen extends Screen {
 			g.fill(0, gy, this.width, gy + 1, 0x16FFFFFF);
 		}
 
-		// Center crosshair / magnetic snap highlight
 		int cx = this.width / 2;
 		int cy = this.height / 2;
 		g.fill(cx, 0, cx + 1, this.height, snappedCenterX ? 0xFFF5B23A : 0x33F5B23A);
 		g.fill(0, cy, this.width, cy + 1, snappedCenterY ? 0xFFF5B23A : 0x33F5B23A);
 
-		// Render the actual widget + subtle dashed/solid amber selection box
 		FoobarHudRenderer.WidgetBounds b = FoobarHudRenderer.renderPreview(g, this.font, targetConfig, this.width, this.height);
 		int bx = Math.round(b.x()) - 1;
 		int by = Math.round(b.y()) - 1;
@@ -181,7 +169,6 @@ public final class FoobarHudMoveScreen extends Screen {
 		int frameColor = dragging ? 0xFFF5B23A : (hovered ? 0xCCFFFFFF : 0x77F5B23A);
 		FoobarHudRenderer.drawBorder(g, bx, by, bw, bh, frameColor);
 
-		// Top info bar
 		int pctX = (int) Math.round(targetConfig.hudCustomX * 100.0);
 		int pctY = (int) Math.round(targetConfig.hudCustomY * 100.0);
 		String posLabel = FoobarText.tr("foobarmc.hud_pos." + targetConfig.hudPosition);
@@ -191,9 +178,9 @@ public final class FoobarHudMoveScreen extends Screen {
 
 		int barH = 30;
 		g.fill(0, 0, this.width, barH, 0x99000000);
-		g.centeredText(this.font, Component.literal(coords), cx, 6, 0xFFF5B23A);
-		g.centeredText(this.font, Component.literal(hint), cx, 18, 0xFFDDDDDD);
+		g.drawCenteredString(this.font, Component.literal(coords), cx, 6, 0xFFF5B23A);
+		g.drawCenteredString(this.font, Component.literal(hint), cx, 18, 0xFFDDDDDD);
 
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		super.render(g, mouseX, mouseY, partialTick);
 	}
 }

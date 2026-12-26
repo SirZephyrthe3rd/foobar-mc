@@ -1,27 +1,20 @@
 package de.foobarmc;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
-/**
- * Clean 3-tab settings screen with:
- * - automatic game language (de_de/de_at/de_ch & en_us fallback),
- * - live draggable HUD preview + dedicated full-screen drag overlay,
- * - live Beefweb SSE diagnostic status banner,
- * - built-in Beefweb setup guide.
- */
 public final class FoobarSettingsScreen extends Screen {
 	private static final String BEEFWEB_COMPONENT_URL = "https://www.foobar2000.org/components/view/foo_beefweb";
 
@@ -45,7 +38,6 @@ public final class FoobarSettingsScreen extends Screen {
 	private boolean testOk = true;
 	private String hudNotice = "";
 
-	// Direct drag support on the live preview widget inside HUD tab
 	private boolean draggingPreview = false;
 	private double grabOffsetX = 0;
 	private double grabOffsetY = 0;
@@ -114,11 +106,10 @@ public final class FoobarSettingsScreen extends Screen {
 		int y = 52;
 		int rowH = 21;
 
-		// Row 1: Enable & Mode
 		addRenderableWidget(CycleButton.booleanBuilder(
 						FoobarText.comp("foobarmc.common.on").withStyle(ChatFormatting.GREEN),
-						FoobarText.comp("foobarmc.common.off").withStyle(ChatFormatting.RED),
-						draft.hudEnabled)
+						FoobarText.comp("foobarmc.common.off").withStyle(ChatFormatting.RED))
+				.withInitialValue(draft.hudEnabled)
 				.create(leftX, y, colW, 19, FoobarText.comp("foobarmc.gui.hud_widget"),
 						(b, v) -> {
 							draft.hudEnabled = v;
@@ -130,45 +121,42 @@ public final class FoobarSettingsScreen extends Screen {
 							}
 						}));
 
-		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_mode." + v), draft.hudMode)
+		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_mode." + v))
 				.withValues(Arrays.asList(FoobarConfig.HUD_MODES))
+				.withInitialValue(draft.hudMode)
 				.create(rightX, y, colW, 19, FoobarText.comp("foobarmc.gui.mode"),
 						(b, v) -> draft.hudMode = v));
 		y += rowH;
 
-		// Row 2: Design & Position
-		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_design." + v), draft.hudDesign)
+		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_design." + v))
 				.withValues(Arrays.asList(FoobarConfig.HUD_DESIGNS))
+				.withInitialValue(draft.hudDesign)
 				.create(leftX, y, colW, 19, FoobarText.comp("foobarmc.gui.design"),
 						(b, v) -> draft.hudDesign = v));
 
-		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_pos." + v), draft.hudPosition)
+		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.hud_pos." + v))
 				.withValues(Arrays.asList(FoobarConfig.HUD_POSITIONS))
+				.withInitialValue(draft.hudPosition)
 				.create(rightX, y, colW, 19, FoobarText.comp("foobarmc.gui.position"),
 						(b, v) -> draft.hudPosition = v));
 		y += rowH;
 
-		// Row 3: Cover & Progress
 		addRenderableWidget(onOff(leftX, y, colW, "foobarmc.gui.cover", draft.hudShowCover, v -> draft.hudShowCover = v));
 		addRenderableWidget(onOff(rightX, y, colW, "foobarmc.gui.progress", draft.hudShowProgress, v -> draft.hudShowProgress = v));
 		y += rowH;
 
-		// Row 4: Time & Volume
 		addRenderableWidget(onOff(leftX, y, colW, "foobarmc.gui.time", draft.hudShowTime, v -> draft.hudShowTime = v));
 		addRenderableWidget(onOff(rightX, y, colW, "foobarmc.gui.volume", draft.hudShowVolume, v -> draft.hudShowVolume = v));
 		y += rowH;
 
-		// Row 5: Paused & Stopped
 		addRenderableWidget(onOff(leftX, y, colW, "foobarmc.gui.show_paused", draft.hudShowWhenPaused, v -> draft.hudShowWhenPaused = v));
 		addRenderableWidget(onOff(rightX, y, colW, "foobarmc.gui.show_stopped", draft.hudShowWhenStopped, v -> draft.hudShowWhenStopped = v));
 		y += rowH;
 
-		// Row 6: Hide in F3 & Hide in Screens
 		addRenderableWidget(onOff(leftX, y, colW, "foobarmc.gui.hide_f3", draft.hudHideInF3, v -> draft.hudHideInF3 = v));
 		addRenderableWidget(onOff(rightX, y, colW, "foobarmc.gui.hide_screens", draft.hudHideInScreens, v -> draft.hudHideInScreens = v));
 		y += rowH;
 
-		// Row 7: Scale, Opacity, Width
 		int thirdW = 100;
 		int tGap = 6;
 		int triX = centerX - (thirdW * 3 + tGap * 2) / 2;
@@ -183,9 +171,8 @@ public final class FoobarSettingsScreen extends Screen {
 				val -> draft.hudMaxWidth = val));
 		y += rowH;
 
-		// Row 8: Full-screen Drag Positioning button + Offset X/Y fine control
 		addRenderableWidget(Button.builder(FoobarText.comp("foobarmc.gui.move_widget"), b ->
-				this.minecraft.gui.setScreen(new FoobarHudMoveScreen(this, draft, false)))
+				this.minecraft.setScreen(new FoobarHudMoveScreen(this, draft, false)))
 				.bounds(leftX, y, colW, 19).build());
 		addRenderableWidget(new IntSlider(rightX, y, (colW - 4) / 2, 19, "X", -200, 200,
 				draft.hudOffsetX, "",
@@ -213,13 +200,15 @@ public final class FoobarSettingsScreen extends Screen {
 		int rightX = centerX + gap / 2;
 		int y = 56;
 
-		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.backend." + v), draft.mode)
+		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.backend." + v))
 				.withValues(Arrays.asList(FoobarConfig.MODES))
+				.withInitialValue(draft.mode)
 				.create(leftX, y, colW, 20, FoobarText.comp("foobarmc.gui.backend"),
 						(b, v) -> draft.mode = v));
 
-		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.feedback." + v), draft.feedback)
+		addRenderableWidget(CycleButton.<String>builder(v -> FoobarText.comp("foobarmc.feedback." + v))
 				.withValues(Arrays.asList(FoobarConfig.FEEDBACK_MODES))
+				.withInitialValue(draft.feedback)
 				.create(rightX, y, colW, 20, FoobarText.comp("foobarmc.gui.feedback"),
 						(b, v) -> draft.feedback = v));
 		y += 38;
@@ -274,41 +263,40 @@ public final class FoobarSettingsScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (activeTab == Tab.HUD && draft.hudEnabled && event.button() == 0 && lastPreviewBounds != null) {
-			// Check widgets first so buttons remain clickable if overlapping
-			if (super.mouseClicked(event, doubleClick)) {
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (activeTab == Tab.HUD && draft.hudEnabled && button == 0 && lastPreviewBounds != null) {
+			if (super.mouseClicked(mouseX, mouseY, button)) {
 				return true;
 			}
-			if (lastPreviewBounds.contains(event.x(), event.y())) {
+			if (lastPreviewBounds.contains(mouseX, mouseY)) {
 				draggingPreview = true;
-				grabOffsetX = event.x() - lastPreviewBounds.x();
-				grabOffsetY = event.y() - lastPreviewBounds.y();
+				grabOffsetX = mouseX - lastPreviewBounds.x();
+				grabOffsetY = mouseY - lastPreviewBounds.y();
 				return true;
 			}
 			return false;
 		}
-		return super.mouseClicked(event, doubleClick);
+		return super.mouseClicked(mouseX, mouseY, button);
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-		if (draggingPreview && event.button() == 0 && lastPreviewBounds != null) {
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+		if (draggingPreview && button == 0 && lastPreviewBounds != null) {
 			FoobarHudRenderer.applyDraggedPosition(draft, lastPreviewBounds,
-					event.x() - grabOffsetX, event.y() - grabOffsetY, this.width, this.height);
+					mouseX - grabOffsetX, mouseY - grabOffsetY, this.width, this.height);
 			return true;
 		}
-		return super.mouseDragged(event, dragX, dragY);
+		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
-		if (draggingPreview && event.button() == 0) {
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (draggingPreview && button == 0) {
 			draggingPreview = false;
-			rebuildWidgets(); // Updates Position CycleButton to "Custom (Dragged)"
+			rebuildWidgets();
 			return true;
 		}
-		return super.mouseReleased(event);
+		return super.mouseReleased(mouseX, mouseY, button);
 	}
 
 	private void runConnectionTest() {
@@ -356,49 +344,47 @@ public final class FoobarSettingsScreen extends Screen {
 		live.copyFrom(draft);
 		live.save();
 		FoobarMcClient.onConfigUpdated();
-		this.minecraft.gui.setScreen(this.parent);
+		this.minecraft.setScreen(this.parent);
 	}
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(this.parent);
+		this.minecraft.setScreen(this.parent);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
 
 		int centerX = this.width / 2;
-		g.centeredText(this.font, this.title, centerX, 8, 0xFFF5B23A);
+		g.drawCenteredString(this.font, this.title, centerX, 8, 0xFFF5B23A);
 
-		// Compact live SSE diagnostic line right below tabs
 		renderSseStatusLine(g, centerX, 41);
 
 		if (activeTab == Tab.HUD) {
 			String hint = !hudNotice.isEmpty() ? hudNotice : FoobarText.tr("foobarmc.gui.drag_hint");
 			int hintColor = !hudNotice.isEmpty() ? 0xFFFFD166 : 0xFFAAAAAA;
-			g.centeredText(this.font, hint, centerX, this.height - 38, hintColor);
+			g.drawCenteredString(this.font, hint, centerX, this.height - 38, hintColor);
 		} else if (activeTab == Tab.CONNECTION) {
 			int leftX = centerX - 156;
-			g.text(this.font, FoobarText.tr("foobarmc.gui.label.path"), leftX, 83, 0xFFCCCCCC, true);
-			g.text(this.font, FoobarText.tr("foobarmc.gui.label.url"), leftX, 119, 0xFFCCCCCC, true);
-			g.text(this.font, FoobarText.tr("foobarmc.gui.label.user"), leftX, 155, 0xFFCCCCCC, true);
-			g.text(this.font, FoobarText.tr("foobarmc.gui.label.pass"), centerX + 4, 155, 0xFFCCCCCC, true);
+			g.drawString(this.font, FoobarText.tr("foobarmc.gui.label.path"), leftX, 83, 0xFFCCCCCC, true);
+			g.drawString(this.font, FoobarText.tr("foobarmc.gui.label.url"), leftX, 119, 0xFFCCCCCC, true);
+			g.drawString(this.font, FoobarText.tr("foobarmc.gui.label.user"), leftX, 155, 0xFFCCCCCC, true);
+			g.drawString(this.font, FoobarText.tr("foobarmc.gui.label.pass"), centerX + 4, 155, 0xFFCCCCCC, true);
 			if (!testStatus.isEmpty()) {
 				int color = testOk ? 0xFF55FF55 : 0xFFFF5555;
-				g.centeredText(this.font, testStatus, centerX, 222, color);
+				g.drawCenteredString(this.font, testStatus, centerX, 222, color);
 			}
 		} else if (activeTab == Tab.GUIDE) {
 			int leftX = centerX - 156;
 			int y = 54;
 			for (int i = 0; i <= 11; i++) {
 				String line = FoobarText.tr("foobarmc.guide." + i);
-				g.text(this.font, line, leftX, y, 0xFFFFFFFF, true);
+				g.drawString(this.font, line, leftX, y, 0xFFFFFFFF, true);
 				y += 11;
 			}
 		}
 
-		// Live draggable HUD preview
 		if (activeTab == Tab.HUD && draft.hudEnabled) {
 			lastPreviewBounds = FoobarHudRenderer.renderPreview(g, this.font, draft, this.width, this.height);
 			if (draggingPreview || lastPreviewBounds.contains(mouseX, mouseY)) {
@@ -414,7 +400,7 @@ public final class FoobarSettingsScreen extends Screen {
 		}
 	}
 
-	private void renderSseStatusLine(GuiGraphicsExtractor g, int centerX, int y) {
+	private void renderSseStatusLine(GuiGraphics g, int centerX, int y) {
 		String text;
 		int color;
 		BeefwebEventStream stream = FoobarMcClient.getEventStream();
@@ -431,15 +417,15 @@ public final class FoobarSettingsScreen extends Screen {
 			text = FoobarText.tr("foobarmc.gui.sse.disconnected", draft.beefwebUrl);
 			color = 0xFFFF6666;
 		}
-		g.centeredText(this.font, text, centerX, y, color);
+		g.drawCenteredString(this.font, text, centerX, y, color);
 	}
 
 	private static CycleButton<Boolean> onOff(int x, int y, int w, String labelKey, boolean initial,
-											  java.util.function.Consumer<Boolean> onChange) {
+											  Consumer<Boolean> onChange) {
 		return CycleButton.booleanBuilder(
 						FoobarText.comp("foobarmc.common.on").withStyle(ChatFormatting.GREEN),
-						FoobarText.comp("foobarmc.common.off").withStyle(ChatFormatting.GRAY),
-						initial)
+						FoobarText.comp("foobarmc.common.off").withStyle(ChatFormatting.GRAY))
+				.withInitialValue(initial)
 				.create(x, y, w, 19, FoobarText.comp(labelKey), (b, v) -> onChange.accept(v));
 	}
 

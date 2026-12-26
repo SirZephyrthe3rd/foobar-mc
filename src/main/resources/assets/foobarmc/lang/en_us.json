@@ -12,14 +12,12 @@
   "key.foobarmc.vol_down": "Volume Down",
   "key.foobarmc.hud_toggle": "Toggle HUD Widget",
   "key.foobarmc.settings": "Open Settings",
-
   "foobarmc.state.playing": "Playing",
   "foobarmc.state.paused": "Paused",
   "foobarmc.state.stopped": "Stopped",
   "foobarmc.state.unknown": "Unknown",
   "foobarmc.hud.unknown_track": "Unknown Track",
   "foobarmc.hud.mute": "Mute",
-
   "foobarmc.common.on": "On",
   "foobarmc.common.off": "Off",
   "foobarmc.common.save": "Save",
@@ -27,7 +25,6 @@
   "foobarmc.common.reset": "Reset",
   "foobarmc.common.cancel": "Cancel",
   "foobarmc.common.optional": "optional",
-
   "foobarmc.gui.title": "foobar-mc Settings",
   "foobarmc.gui.tab.hud": "HUD & Design",
   "foobarmc.gui.tab.connection": "Connection",
@@ -69,11 +66,9 @@
   "foobarmc.gui.sse.disconnected": "● Beefweb unreachable (%s)",
   "foobarmc.gui.drag_hint": "Tip: drag the preview directly or click 'Drag Position…'",
   "foobarmc.gui.auto_switched": "Switched backend to 'Auto' automatically (required for HUD).",
-
   "foobarmc.move.title": "Drag HUD Widget",
   "foobarmc.move.hint": "Drag with mouse · Arrow keys: ±1 px (Shift: ±10 px) · R: Reset · Esc: Cancel",
   "foobarmc.move.coords": "Position: %d, %d px (%d%% / %d%%) · %s",
-
   "foobarmc.hud_mode.minimal": "Minimal",
   "foobarmc.hud_mode.compact": "Compact",
   "foobarmc.hud_mode.card": "Card",
@@ -96,7 +91,6 @@
   "foobarmc.feedback.chat": "Chat",
   "foobarmc.feedback.both": "Both",
   "foobarmc.feedback.off": "Off",
-
   "foobarmc.guide.0": "§6Set up Beefweb in 5 quick steps:",
   "foobarmc.guide.1": "§e1.§f Download: §7foobar2000.org/components/view/foo_beefweb",
   "foobarmc.guide.2": "   §7(Button below opens the official page in your browser)",
@@ -109,7 +103,6 @@
   "foobarmc.guide.9": "",
   "foobarmc.guide.10": "§7Tip: The HUD uses SSE (/api/query/updates) – §ano polling§7,",
   "foobarmc.guide.11": "§7virtually 0%% CPU. §bCLI only§7 disables Beefweb completely.",
-
   "foobarmc.msg.already_running": "foobar2000 is already running.",
   "foobarmc.msg.started": "foobar2000 started.",
   "foobarmc.msg.starting": "Starting foobar2000…",
@@ -182,7 +175,6 @@
   "foobarmc.msg.hud_reason.hidden_f3": "No (F3 overlay open – disable 'Hide in F3')",
   "foobarmc.msg.hud_reason.hidden_screen": "No (Screen open – disable 'Hide in Screens')",
   "foobarmc.msg.hud_reason.visible": "Yes",
-
   "foobarmc.help.header": "── foobar-mc Commands (also /fb ...) ──",
   "foobarmc.help.toggle": "Start or cleanly exit foobar2000 (toggle)",
   "foobarmc.help.start": "Start foobar (if closed) & resume playback",
@@ -203,5 +195,6 @@
   "foobarmc.help.beefweb": "Configure optional Beefweb",
   "foobarmc.help.feedback": "Choose feedback destination",
   "foobarmc.help.cmd": "Send any foobar2000 /command:...",
-  "foobarmc.help.reload": "Reload config/foobar-mc.json"
+  "foobarmc.help.reload": "Reload config/foobar-mc.json",
+  "key.categories.foobarmc": "foobar2000"
 }
