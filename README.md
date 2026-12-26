@@ -2,6 +2,15 @@
 
 A lightweight client-side **Fabric** mod for **Minecraft 26.2** that lets you control **foobar2000** directly from the game — featuring `/foobar` and `/fb` commands, customizable keybinds, an **event-driven Beefweb HUD (SSE, zero polling)**, **free drag-and-drop HUD positioning**, an **in-game settings screen**, and automatic **English / German** localization.
 
+## Supported Versions
+
+| Minecraft | Loader | Status | File |
+| --- | --- | --- | --- |
+| `26.2` | Fabric | **Stable** | `foobar-mc-1.2.1.jar` |
+| `26.3` | Fabric | **Testing (Beta)** | `foobar-mc-1.2.1+mc26.3-fabric.jar` |
+| `26.4.1` | Fabric | **Testing (Beta)** | `foobar-mc-1.2.1+mc26.4.1-fabric.jar` |
+| `1.21.1` | NeoForge | **Testing (Beta)** | `foobar-mc-1.2.1+mc1.21.1-neoforge.jar` |
+
 ## Features
 
 - **Process & playback control:** Start or exit `foobar2000.exe` directly from Minecraft, resume the last track after a stop, play/pause, skip, seek, adjust volume, mute, show/hide the window, or send custom `/command:` actions.
