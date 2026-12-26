@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
  * Full-screen drag-and-drop overlay to place the HUD widget anywhere with pixel precision.
@@ -125,21 +125,21 @@ public final class FoobarHudMoveScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		int step = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? 10 : 1;
+		int step = (event.modifiers() & InputConstants.MOD_SHIFT) != 0 ? 10 : 1;
 		int key = event.key();
-		if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT
-				|| key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+		if (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT
+				|| key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN) {
 			FoobarHudRenderer.WidgetBounds b = currentBounds();
-			double dx = key == GLFW.GLFW_KEY_LEFT ? -step : (key == GLFW.GLFW_KEY_RIGHT ? step : 0);
-			double dy = key == GLFW.GLFW_KEY_UP ? -step : (key == GLFW.GLFW_KEY_DOWN ? step : 0);
+			double dx = key == InputConstants.KEY_LEFT ? -step : (key == InputConstants.KEY_RIGHT ? step : 0);
+			double dy = key == InputConstants.KEY_UP ? -step : (key == InputConstants.KEY_DOWN ? step : 0);
 			FoobarHudRenderer.applyDraggedPosition(targetConfig, b, b.x() + dx, b.y() + dy, this.width, this.height);
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_R) {
+		if (key == InputConstants.KEY_R) {
 			resetPosition();
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+		if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
 			finishAndSave();
 			return true;
 		}

@@ -9,7 +9,8 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import java.net.URI;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -262,14 +263,22 @@ public final class FoobarSettingsScreen extends Screen {
 				.bounds(rightX, y, colW, 20).build());
 	}
 
+
+	private void openUrl(String url) {
+		try {
+			ConfirmLinkScreen.confirmLinkNow(this, URI.create(url));
+		} catch (Exception ignored) {
+		}
+	}
+
 	private void initGuideTab(int centerX) {
 		int btnY = this.height - 52;
 		addRenderableWidget(Button.builder(FoobarText.comp("foobarmc.gui.btn.download"), b ->
-				Util.getPlatform().openUri(BEEFWEB_COMPONENT_URL))
+				openUrl(BEEFWEB_COMPONENT_URL))
 				.bounds(centerX - 156, btnY, 152, 20).build());
 
 		addRenderableWidget(Button.builder(FoobarText.comp("foobarmc.gui.btn.webui"), b ->
-				Util.getPlatform().openUri(draft.beefwebUrl))
+				openUrl(draft.beefwebUrl))
 				.bounds(centerX + 4, btnY, 152, 20).build());
 	}
 

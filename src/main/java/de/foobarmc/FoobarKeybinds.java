@@ -49,7 +49,7 @@ public final class FoobarKeybinds {
 	private static void bindClient(String translationKey, Runnable action) {
 		KeyMapping mapping = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				translationKey,
-				InputConstants.Type.KEYSYM,
+				InputConstants.Type.KEYBOARD,
 				InputConstants.UNKNOWN.getValue(),
 				CATEGORY
 		));
